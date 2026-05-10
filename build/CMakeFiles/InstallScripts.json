@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/karateka/cpp_audio/build/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
