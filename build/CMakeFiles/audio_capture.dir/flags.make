@@ -6,5 +6,5 @@ CXX_DEFINES =
 
 CXX_INCLUDES = -I/home/karateka/cpp_audio/include
 
-CXX_FLAGS = -O2 -g
+CXX_FLAGS = -O0 -g -Wall -Wextra -pedantic
 

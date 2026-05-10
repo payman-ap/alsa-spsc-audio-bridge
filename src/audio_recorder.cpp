@@ -50,9 +50,9 @@ bool AudioRecorder::initialize() {
 
     snd_pcm_hw_params_set_channels(handle_, params, channels_);
 
-    // ✅ CRITICAL: pin the period size to exactly frames_per_buffer_
+    // CRITICAL: pin the period size to exactly frames_per_buffer_
     // Without this, ALSA picks its own period size and snd_pcm_readi
-    // may write more samples than your buffer can hold
+    // may write more samples than our buffer can hold
     snd_pcm_uframes_t period = static_cast<snd_pcm_uframes_t>(frames_per_buffer_);
     snd_pcm_hw_params_set_period_size_near(handle_, params, &period, 0);
 
@@ -79,7 +79,7 @@ bool AudioRecorder::initialize() {
 
     sample_rate_ = actual_rate;
 
-    // ✅ Sync frames_per_buffer_ to what ALSA actually negotiated
+    // Sync frames_per_buffer_ to what ALSA actually negotiated
     frames_per_buffer_ = static_cast<int>(actual_period);
 
     return true;

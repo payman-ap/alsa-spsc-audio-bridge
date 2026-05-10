@@ -31,6 +31,6 @@ bool WavWriter::write(
 
     file.write(reinterpret_cast<const char*>(&header), sizeof(WAVHeader));
     file.write(reinterpret_cast<const char*>(audio_data.data()), header.data_size);
-
+    // file.close(); // not needed, ofstream closes, RAII
     return file.good();
 }

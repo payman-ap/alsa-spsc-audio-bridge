@@ -30,12 +30,8 @@ public:
 
 private:
     std::string device_;
-
     unsigned int sample_rate_;
-
     int channels_;
-
     int frames_per_buffer_;
-
     snd_pcm_t* handle_;
 };
