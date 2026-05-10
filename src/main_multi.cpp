@@ -18,7 +18,7 @@ int main() {
     const unsigned int sample_rate_req = 48000;
     const int channels = 1;
     const int frames_per_buffer = 512;
-    const double seconds = 10.0;
+    const double seconds = 1.0;
 
     AudioRecorder recorder(
         device_rec,

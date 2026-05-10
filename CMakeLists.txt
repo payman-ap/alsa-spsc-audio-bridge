@@ -7,7 +7,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(ALSA REQUIRED alsa)
 
 add_executable(audio_capture
-    src/main.cpp
+    src/main_single.cpp
     src/audio_recorder.cpp
     src/audio_player.cpp
     src/wav_writer.cpp

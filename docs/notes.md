@@ -262,4 +262,61 @@ No ALSA underruns — the [warn] line never appeared.
 
 
 
+## Only circular ring buffer version ```main_single.cpp```
 
+```cpp
+// ── Circular (ring) buffer ────────────────────────────────────────────────
+    //
+    // Why bother in a single-threaded loop?
+    //
+    //   captureFrames() can return fewer frames than requested (short read) or
+    //   fail and return 0 — without a buffer, we'd either play silence for that
+    //   period or skip it entirely.  The ring lets us decouple "how much was
+    //   captured this iteration" from "how much we hand to the player":
+    //
+    //     • capture always pushes whatever it got
+    //     • playback only pulls when a full period is available
+    //
+    //   This gives the same smoothing benefit as the threaded version without
+    //   any of the concurrency complexity.
+    //
+    // CAP = 16 slots × 512 frames / 48000 Hz ≈ 170 ms — plenty for a
+    // single-threaded loop where producer and consumer alternate in lockstep.
+    // Must be a power of two (ring_buffer.hpp enforces this).
+    // ─────────────────────────────────────────────────────────────────────────
+    static constexpr std::size_t RING_CAP = 16;
+    RingBuffer<std::vector<int16_t>, RING_CAP> ring;
+```
+
+
+prefill
+
+Why the underruns happened: in a single-threaded loop, captureFrames blocks for ~10ms (one ALSA period). During that time the playback hardware buffer is draining with nothing being written to it. By the time playFrames is called, the DAC has already starved → EPIPE. The ring buffer couldn't help because the problem isn't what gets played, it's when.
+The fix — pre-fill before starting playback: capture PREFILL_PERIODS = 8 periods (≈85ms) silently into the ring before the main loop touches the player. When playback starts, the ring already has 8 slots of audio. Now each blocking captureFrames call consumes at most 10ms of that cushion, and playFrames immediately refills it — the DAC never runs dry.
+
+```cpp
+// ── Pre-fill: capture N periods before starting playback ─────────────────
+    // The ALSA playback device needs data in its hardware buffer before the
+    // first snd_pcm_writei, otherwise every subsequent call arrives "late"
+    // relative to the hardware clock → EPIPE cascade.
+    //
+    // We capture PREFILL_PERIODS silently (no playback) to build up a cushion
+    // in the ring.  Playback then starts with the buffer already full, so the
+    // DAC never starves between the blocking captureFrames() calls.
+    //
+    // PREFILL_PERIODS × 512 frames / 48000 Hz ≈ 85 ms of headroom.
+    constexpr int PREFILL_PERIODS = 8;
+    for (int i = 0; i < PREFILL_PERIODS && captured_frames < total_frames; ++i) {
+        int frames_captured = 0;
+        if (!recorder.captureFrames(chunk, frames_captured) || frames_captured <= 0) {
+            --i;   // don't count failed reads toward the prefill quota
+            continue;
+        }
+        const int to_copy   = std::min(frames_captured, total_frames - captured_frames);
+        const int to_copy_s = to_copy * channels;
+        chunk.resize(static_cast<std::size_t>(to_copy_s));
+        recorded_audio.insert(recorded_audio.end(), chunk.begin(), chunk.end());
+        ring.push(chunk);          // fill the ring; ignore full (can't happen here)
+        captured_frames += to_copy;
+    }
+```
