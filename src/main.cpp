@@ -1,4 +1,5 @@
 #include "audio_recorder.hpp"
+#include "audio_player.hpp"
 #include "wav_writer.hpp"
 
 #include <iostream>
@@ -12,7 +13,7 @@ int main() {
     const unsigned int sample_rate_req = 48000;
     const int channels = 1;
     const int frames_per_buffer = 512;
-    const int seconds = 5;
+    const int seconds = 10;
 
     AudioRecorder recorder(
         device,
@@ -20,6 +21,15 @@ int main() {
         channels,
         frames_per_buffer
     );
+
+    AudioPlayer player(
+        "plughw:CARD=Device,DEV=0",
+        sample_rate_req,
+        channels,
+        frames_per_buffer
+    );
+
+player.initialize();
 
     if (!recorder.initialize()) {
         std::cerr << "Init failed" << std::endl;
@@ -53,6 +63,8 @@ int main() {
                 chunk.data(),
                 chunk.data() + to_copy_samples   // copy samples, not frames
             );
+
+            player.playFrames(chunk, to_copy_frames);
 
             captured_frames += to_copy_frames;
         }

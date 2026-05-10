@@ -242,3 +242,14 @@ cmake ..
 make
 ```
 
+
+
+## Streaming
+
+Later upgrade would be:
+
+ring buffer
+separate audio threads
+lock-free queue
+
+lock-free ring buffer

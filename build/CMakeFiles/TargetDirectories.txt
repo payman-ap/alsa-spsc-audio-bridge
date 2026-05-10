@@ -1,3 +1,0 @@
-/home/karateka/cpp_audio/build/CMakeFiles/audio_capture.dir
-/home/karateka/cpp_audio/build/CMakeFiles/edit_cache.dir
-/home/karateka/cpp_audio/build/CMakeFiles/rebuild_cache.dir
