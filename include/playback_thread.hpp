@@ -28,6 +28,7 @@ public:
           total_frames_(total_frames),
           stop_(false),
           ring_waits_(0),
+          max_consecutive_waits_(0),
           alsa_underruns_(0),
           frames_played_(0)
     {
@@ -50,7 +51,8 @@ public:
     // ring_waits    : times pop() found the ring empty (scheduling jitter, not
     //                 an audio glitch — the ALSA hardware buffer absorbs this)
     // alsa_underruns: times snd_pcm_writei returned EPIPE (actual audible gap)
-    int ringWaits()     const { return ring_waits_   .load(std::memory_order_relaxed); }
+    int ringWaits()          const { return ring_waits_          .load(std::memory_order_relaxed); }
+    int maxConsecutiveWaits() const { return max_consecutive_waits_.load(std::memory_order_relaxed); }
     int alsaUnderruns() const { return alsa_underruns_.load(std::memory_order_relaxed); }
     int framesPlayed()  const { return frames_played_ .load(std::memory_order_relaxed); }
 
@@ -75,6 +77,7 @@ private:
         // (512 frames / 48000 Hz = 10.67 ms) so we don't spin between periods
         // but wake up before the next one is due.
         constexpr auto PERIOD_SLEEP = std::chrono::milliseconds(8);
+        int consecutive_waits = 0;  // local — only this thread writes it
 
         while (!stop_.load(std::memory_order_relaxed)) {
             if (total_frames_ > 0 &&
@@ -88,10 +91,19 @@ private:
                 // Ring momentarily empty — normal jitter, not an audible gap.
                 // The ALSA hardware buffer keeps playing during this window.
                 ++ring_waits_;
+                ++consecutive_waits;
+                // Update the high-water mark if this run is the longest seen.
+                // compare_exchange_weak loop: only updates when we beat the record.
+                int prev = max_consecutive_waits_.load(std::memory_order_relaxed);
+                while (consecutive_waits > prev &&
+                       !max_consecutive_waits_.compare_exchange_weak(
+                           prev, consecutive_waits,
+                           std::memory_order_relaxed)) {}
                 std::this_thread::sleep_for(PERIOD_SLEEP);
                 continue;
             }
 
+            consecutive_waits = 0;  // reset streak — capture is keeping up
             const std::vector<int16_t>& chunk = *maybe;
             const int chunk_frames = static_cast<int>(chunk.size()) / channels_;
 
@@ -116,7 +128,8 @@ private:
     int                                                    total_frames_;
 
     std::atomic<bool>  stop_;
-    std::atomic<int>   ring_waits_;       // ring-empty sleeps  (not audio glitches)
+    std::atomic<int>   ring_waits_;          // total ring-empty sleeps
+    std::atomic<int>   max_consecutive_waits_; // longest unbroken empty streak
     std::atomic<int>   alsa_underruns_;   // real EPIPE events  (audible glitches)
     std::atomic<int>   frames_played_;
 

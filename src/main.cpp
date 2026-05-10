@@ -76,8 +76,11 @@ player.initialize();
         std::cerr << "[warn] capture overruns (ring-full drops): "
                   << capture_thread.overruns() << "\n";
 
+    // ring_waits is scheduling jitter — only warn on real ALSA EPIPE events.
+    // max_consecutive_waits > ~3 suggests the capture thread is genuinely starving.
     std::cout << "[info] ring-empty waits (jitter, not glitches): "
-              << playback_thread.ringWaits() << "\n";
+              << playback_thread.ringWaits() << "\n"
+              << "  (max consecutive: " << playback_thread.maxConsecutiveWaits() << ")\n";
     if (playback_thread.alsaUnderruns() > 0)
         std::cerr << "[warn] ALSA playback underruns (audible glitches): "
                   << playback_thread.alsaUnderruns() << "\n";

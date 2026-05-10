@@ -253,3 +253,13 @@ separate audio threads
 lock-free queue
 
 lock-free ring buffer
+
+
+Max consecutive: 3 — three 8ms sleeps in a row = 24ms gap at most. The ALSA hardware buffer at 512 frames is ~10ms, but snd_pcm_writei being non-blocking means the kernel DMA buffer is typically much deeper than one period. No glitch.
+No ALSA underruns — the [warn] line never appeared.
+480256 / 48000 = exactly 10.005s — sample-accurate.
+1219 waits / 938 periods ≈ 1.3 waits/period — steady state, not growing, consistent with the previous run. Just the scheduler waking the playback thread slightly before capture pushes the next slot.
+
+
+
+
